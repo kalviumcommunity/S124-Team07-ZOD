@@ -128,7 +128,11 @@ const error: () => errors.$ZodErrorMap = () => {
         if (_issue.format === "ends_with") return `Texto inválido: deve terminar em "${_issue.suffix}"`;
         if (_issue.format === "includes") return `Texto inválido: deve incluir "${_issue.includes}"`;
         if (_issue.format === "regex") return `Texto inválido: deve corresponder ao padrão ${_issue.pattern}`;
-        return `Formato d${FormatDictionary[_issue.format] ?? issue.format} inválido`;
+        if (_issue.format === "lowercase") return "Texto inválido: deve estar em letras minúsculas";
+        if (_issue.format === "uppercase") return "Texto inválido: deve estar em letras maiúsculas";
+        const noun = FormatDictionary[_issue.format];
+        if (noun) return `Formato d${noun} inválido`;
+        return `Formato inválido: ${_issue.format}`;
       }
       case "not_multiple_of":
         return `Número inválido: deve ser múltiplo de ${issue.divisor}`;
