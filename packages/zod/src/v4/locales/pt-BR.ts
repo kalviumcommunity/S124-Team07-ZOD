@@ -21,7 +21,9 @@ const error: () => errors.$ZodErrorMap = () => {
   } = {
     regex: "a entrada",
     email: "o endereço de e-mail",
-    url: "o URL",
+    url: "a URL",
+    hostname: "o nome de host",
+    hex: "o texto hexadecimal",
     emoji: "o emoji",
     uuid: "o UUID",
     uuidv4: "o UUIDv4",
@@ -130,7 +132,11 @@ const error: () => errors.$ZodErrorMap = () => {
         if (_issue.format === "ends_with") return `Texto inválido: deve terminar com "${_issue.suffix}"`;
         if (_issue.format === "includes") return `Texto inválido: deve incluir "${_issue.includes}"`;
         if (_issue.format === "regex") return `Texto inválido: deve corresponder ao padrão ${_issue.pattern}`;
-        return `Formato d${FormatDictionary[_issue.format] ?? issue.format} inválido`;
+        if (_issue.format === "lowercase") return "Texto inválido: deve estar em letras minúsculas";
+        if (_issue.format === "uppercase") return "Texto inválido: deve estar em letras maiúsculas";
+        const noun = FormatDictionary[_issue.format];
+        if (noun) return `Formato d${noun} inválido`;
+        return `Formato inválido: ${_issue.format}`;
       }
       case "not_multiple_of":
         return `Número inválido: deve ser múltiplo de ${issue.divisor}`;
