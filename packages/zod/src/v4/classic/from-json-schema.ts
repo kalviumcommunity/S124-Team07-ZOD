@@ -631,6 +631,11 @@ function convertBaseSchema(schema: JSONSchema.JSONSchema, ctx: ConversionContext
     case "object": {
       const shape: Record<string, ZodType> = {};
       const properties = schema.properties || {};
+      if (schema.required !== undefined) {
+        if (!Array.isArray(schema.required) || !schema.required.every((r) => typeof r === "string")) {
+          throw new Error("Invalid JSON Schema: `required` must be an array of strings");
+        }
+      }
       const requiredSet = new Set(schema.required || []);
 
       const additionalSchema =
