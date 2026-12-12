@@ -432,6 +432,12 @@ const zodUtilities: ZodResource[] = [
     description: "Zod schemas for Indian identifiers (GSTIN, PAN, IFSC, UPI, Aadhaar, PIN) with GSTIN and Aadhaar checksum validation.",
     slug: "Krrishkumar125/zod-india",
   },
+  {
+    name: "validonce",
+    url: "https://github.com/metatoy/validonce",
+    description: "Attach cross-field rules from your API's OpenAPI document (required when, compare, at least one of) to a Zod 4 schema with withRules(), so forms enforce the same rules as the server.",
+    slug: "metatoy/validonce",
+  },
 ];
 
 export {
