@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import { regexes } from "zod/v4/core";
 
 // the lookahead form `regexes.email` had before this rewrite
-const legacy = /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
+const legacy =
+  /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+(?:[A-Za-z]{2,}|[Xx][Nn]--[A-Za-z0-9\-]*[A-Za-z0-9])$/;
 
 const table: [string, boolean][] = [
   ["a@b.cc", true],
@@ -17,6 +18,13 @@ const table: [string, boolean][] = [
   ["a@0b.cc", true],
   ["a@b.c.dd", true],
   ["a@b-.cc", true],
+  ["user@xn--e1afmkfd.xn--p1ai", true],
+  ["user@example.xn--fiqs8s", true],
+  ["USER@EXAMPLE.XN--P1AI", true],
+  ["user@example.xn--a", true],
+  ["user@example.xn--", false],
+  ["user@example.xn--p1ai-", false],
+  ["user@example.xn---", false],
   [".a@b.cc", false],
   ["a.@b.cc", false],
   ["a..b@b.cc", false],
