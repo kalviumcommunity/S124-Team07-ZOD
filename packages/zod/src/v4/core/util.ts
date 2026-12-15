@@ -319,9 +319,7 @@ export function nullish(input: any): boolean {
 }
 
 export function cleanRegex(source: string): string {
-  const start = source.startsWith("^") ? 1 : 0;
-  const end = source.endsWith("$") ? source.length - 1 : source.length;
-  return source.slice(start, end);
+  return source.replace(/^\^/, "").replace(/((?:^|[^\\])(?:\\\\)*)\$$/, "$1");
 }
 
 export function floatSafeRemainder(val: number, step: number): number {

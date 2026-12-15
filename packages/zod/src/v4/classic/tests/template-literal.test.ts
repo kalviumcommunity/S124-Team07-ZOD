@@ -824,7 +824,7 @@ test("catch-all parts separated by literals match exactly what the public patter
   ];
   // the public pattern, and so the JSON Schema `pattern`, is unchanged
   expect(templates[0]!._zod.pattern.source).toBe("^[\\s\\S]{0,}\\.[\\s\\S]{0,}\\.com$");
-  expect(templates.slice(0, 6).every((t) => t._zod.matcher !== t._zod.pattern)).toBe(true);
+  expect(templates.slice(0, 7).every((t) => t._zod.matcher !== t._zod.pattern)).toBe(true);
 
   const tokens = ["a", ".", "-", "@", "!", ".com", "ab", "\\"];
   let inputs = [""];
@@ -862,3 +862,28 @@ test("catch-all parts separated by literals reject a backtracking payload in lin
     expect(best).toBeLessThan(100);
   }
 }, 120_000);
+
+test("regex parts ending in escaped dollar preserve the dollar in template literals and wrappers", () => {
+  const escaped = z.templateLiteral([z.string().regex(/^a\$/), z.string()]);
+  expect(escaped.safeParse("a$zz").success).toBe(true);
+  expect(escaped.safeParse("a$").success).toBe(true);
+  expect(escaped.safeParse("azz").success).toBe(false);
+  expect(z.toJSONSchema(escaped).pattern).toBe("^a\\$[\\s\\S]{0,}$");
+
+  const lone = z.templateLiteral([z.string().regex(/^\$/), z.string()]);
+  expect(lone.safeParse("$zz").success).toBe(true);
+  expect(lone.safeParse("zz").success).toBe(false);
+
+  const evenBackslashes = z.templateLiteral([z.string().regex(/^a\\$/), z.string()]);
+  expect(evenBackslashes.safeParse("a\\zz").success).toBe(true);
+  expect(evenBackslashes.safeParse("a$zz").success).toBe(false);
+
+  const oddBackslashes = z.templateLiteral([z.string().regex(/^a\\\$/), z.string()]);
+  expect(oddBackslashes.safeParse("a\\$zz").success).toBe(true);
+  expect(oddBackslashes.safeParse("a\\zz").success).toBe(false);
+
+  const optionalPart = z.templateLiteral([z.string().regex(/^a\$/).optional()]);
+  expect(optionalPart.safeParse("a$").success).toBe(true);
+  expect(optionalPart.safeParse("").success).toBe(true);
+  expect(optionalPart.safeParse("a").success).toBe(false);
+});
