@@ -546,15 +546,22 @@ test("local $ref resolution walks the whole JSON Pointer", () => {
     }).success
   ).toBe(false);
 
-  // a missing segment, an inherited name, a non-schema target and an anchor all stay unresolved
+  // a missing segment, a trailing empty segment without an empty key, an inherited name, a non-schema target and an anchor all stay unresolved
   for (const $ref of [
     "#/$defs/Envelope/properties/missing",
+    "#/$defs/",
+    "#/",
     "#/$defs/constructor",
     "#/$defs/Envelope/type",
     "#Envelope",
   ]) {
     expect(() => fromJSONSchema({ $defs: defs, $ref })).toThrow("Reference not found");
   }
+
+  // an empty segment resolves the empty-string key per RFC 6901
+  const emptyKeySchema = fromJSONSchema({ $defs: { "": { type: "number" } }, $ref: "#/$defs/" });
+  expect(emptyKeySchema.safeParse(42).success).toBe(true);
+  expect(emptyKeySchema.safeParse("nope").success).toBe(false);
 });
 
 test("local $ref resolution unescapes JSON Pointer tokens", () => {
@@ -841,6 +848,37 @@ test("multiple patternProperties with additionalProperties false", () => {
   });
   expect(schema.parse({ S_a: "a", N_b: 1 })).toEqual({ S_a: "a", N_b: 1 });
   expect(() => schema.parse({ S_a: "a", N_b: 1, other: "value" })).toThrow();
+});
+
+test("patternProperties with schema additionalProperties", () => {
+  const schema = fromJSONSchema({
+    type: "object",
+    properties: {
+      id: { type: "number" },
+    },
+    patternProperties: {
+      "^flag_": { type: "boolean" },
+    },
+    additionalProperties: { type: "string" },
+  });
+  expect(schema.parse({ id: 1, flag_ok: true, region: "us" })).toEqual({ id: 1, flag_ok: true, region: "us" });
+  expect(schema.safeParse({ region: 42 }).success).toBe(false);
+  expect(schema.safeParse({ flag_ok: "yes" }).success).toBe(false);
+  expect(schema.safeParse({ id: "bad" }).success).toBe(false);
+
+  const issueResult = schema.safeParse({ region: 42 });
+  expect(issueResult.success).toBe(false);
+  if (!issueResult.success) {
+    expect(issueResult.error.issues[0]?.path).toEqual(["region"]);
+  }
+
+  const closedByNot = fromJSONSchema({
+    type: "object",
+    patternProperties: { "^a": { type: "number" } },
+    additionalProperties: { not: {} },
+  });
+  expect(closedByNot.safeParse({ a: 1 }).success).toBe(true);
+  expect(closedByNot.safeParse({ a: 1, role: "admin" }).success).toBe(false);
 });
 
 test("default value", () => {

@@ -1,6 +1,6 @@
 import type * as JSONSchema from "../core/json-schema.js";
 import { type $ZodRegistry, globalRegistry } from "../core/registries.js";
-import { assignProp, isPlainObject } from "../core/util.js";
+import { assignProp, isPlainObject, pushPrefixed } from "../core/util.js";
 import * as _checks from "./checks.js";
 import * as _iso from "./iso.js";
 import * as _schemas from "./schemas.js";
@@ -141,12 +141,14 @@ function resolveRef(ref: string, ctx: ConversionContext): JSONSchema.JSONSchema 
 
   // walk every segment, so a pointer into a definition reaches the subschema it names rather than the definition
   let target: unknown = ctx.rootSchema;
-  for (const segment of pointer.split("/").filter(Boolean)) {
-    const key = decodeJSONPointerSegment(segment);
-    if (typeof target !== "object" || target === null || !Object.prototype.hasOwnProperty.call(target, key)) {
-      throw new Error(`Reference not found: ${ref}`);
+  if (pointer !== "") {
+    for (const segment of pointer.slice(1).split("/")) {
+      const key = decodeJSONPointerSegment(segment);
+      if (typeof target !== "object" || target === null || !Object.prototype.hasOwnProperty.call(target, key)) {
+        throw new Error(`Reference not found: ${ref}`);
+      }
+      target = (target as Record<string, unknown>)[key];
     }
-    target = (target as Record<string, unknown>)[key];
   }
 
   if (typeof target === "boolean" || (typeof target === "object" && target !== null && !Array.isArray(target))) {
@@ -634,7 +636,7 @@ function convertBaseSchema(schema: JSONSchema.JSONSchema, ctx: ConversionContext
       const requiredSet = new Set(schema.required || []);
 
       const additionalSchema =
-        typeof schema.additionalProperties === "object"
+        typeof schema.additionalProperties === "object" && schema.additionalProperties !== null
           ? convertSchema(schema.additionalProperties as JSONSchema.JSONSchema, ctx)
           : undefined;
 
@@ -679,18 +681,29 @@ function convertBaseSchema(schema: JSONSchema.JSONSchema, ctx: ConversionContext
           zodSchema = result;
         }
 
-        // When additionalProperties is false, reject keys that are neither defined in properties nor matched by any patternProperty.
-        if (schema.additionalProperties === false) {
-          const propertyKeys = Object.keys(shape);
+        // enforce additionalProperties (false or a subschema) on keys outside properties and patternProperties
+        if (schema.additionalProperties === false || additionalSchema) {
+          const propertyKeys = new Set(Object.keys(shape));
           const patterns = patternKeys.map((p) => new RegExp(p));
           const basePatternSchema = zodSchema;
           zodSchema = zodSchema.check((payload) => {
             if (!isPlainObject(payload.value)) return;
             const unrecognized: string[] = [];
             for (const key of Object.keys(payload.value)) {
-              if (propertyKeys.includes(key)) continue;
+              if (propertyKeys.has(key)) continue;
               if (patterns.some((regex) => regex.test(key))) continue;
-              unrecognized.push(key);
+              if (additionalSchema) {
+                const res = additionalSchema._zod.run({ value: payload.value[key], issues: [] }, { async: false });
+                if (!(res instanceof Promise)) {
+                  if (res.issues.length) {
+                    pushPrefixed(payload.issues, key, res.issues);
+                  } else if (res.value !== payload.value[key]) {
+                    assignProp(payload.value, key, res.value);
+                  }
+                }
+              } else {
+                unrecognized.push(key);
+              }
             }
             if (unrecognized.length) {
               payload.issues.push({
